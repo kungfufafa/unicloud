@@ -1,5 +1,5 @@
 const AUTH_ERROR_PATTERN =
-	/invalid_grant|invalid_token|invalid or expired (?!user session)|unauthorized_client|token (?:has been )?(?:expired|revoked)|refresh token|reauth|\b401\b|\b403\b|AADSTS\d+|expired_token|wrong password|invalid (?:email|password)|authentication failed|credentials are incomplete/i;
+	/invalid_grant|invalid_token|invalid or expired (?!user session)|unauthorized_client|token (?:has been )?(?:expired|revoked)|refresh token|reauth|unsupported state or unable to authenticate data|\b401\b|\b403\b|AADSTS\d+|expired_token|wrong password|invalid (?:email|password)|authentication failed|credentials are incomplete/i;
 
 
 const TRANSIENT_ERROR_PATTERN =

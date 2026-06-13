@@ -69,6 +69,29 @@ export class BaseCloudAdapter {
 		return Readable.from([content]);
 	}
 
+	async createDownloadStream(fileRecord) {
+		return this.getDownloadStream(fileRecord);
+	}
+
+	async getFileMetadata(fileRecord) {
+		return this.getFileDetails(fileRecord);
+	}
+
+	async listFolder(folderRecordOrPath = '/') {
+		const virtualPath = typeof folderRecordOrPath === 'string'
+			? folderRecordOrPath
+			: `${folderRecordOrPath.virtual_path || '/'}${folderRecordOrPath.file_name || ''}/`;
+		const normalized = virtualPath === '/' ? '/' : virtualPath.replace(/\/?$/, '/');
+		const records = await this.fetchStructure();
+
+		return records.filter((record) => record.virtual_path === normalized);
+	}
+
+	async findFileByName(parentRef = '/', fileName) {
+		const items = await this.listFolder(parentRef);
+		return items.find((item) => item.file_name === fileName) || null;
+	}
+
 	async renameFile() {
 		throw new Error(`Rename is not supported for provider ${this.account.provider}`);
 	}

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useI18n } from 'vue-i18n';
+import logoUrl from '../assets/logo.webp';
 import {
 	IconCloudDataConnection,
 	IconChevronRight,
@@ -35,7 +36,6 @@ import { useAccountManagementStore } from '../stores/accountManagement';
 import { useSettingsStore } from '../stores/settings';
 import { useAuthStore } from '../stores/auth';
 import HelpModal from './HelpModal.vue';
-import ProfileModal from './ProfileModal.vue';
 import LanguageModal from './LanguageModal.vue';
 
 const { t } = useI18n();
@@ -50,7 +50,6 @@ const emit = defineEmits(['new-folder', 'upload-files', 'upload-folder']);
 const isCreateMenuOpen = ref(false);
 const isMobileNavOpen = ref(false);
 const isHelpModalOpen = ref(false);
-const isProfileModalOpen = ref(false);
 const isLanguageModalOpen = ref(false);
 const createMenuRef = ref(null);
 const theme = ref('light');
@@ -98,14 +97,6 @@ function closeMobileNav() {
 	isMobileNavOpen.value = false;
 }
 
-function openProfileModal() {
-	isProfileModalOpen.value = true;
-}
-
-function closeProfileModal() {
-	isProfileModalOpen.value = false;
-}
-
 function openHelpModal() {
 	isHelpModalOpen.value = true;
 }
@@ -150,16 +141,12 @@ function handleWindowKeydown(event) {
 	if (isHelpModalOpen.value) {
 		closeHelpModal();
 	}
-
-	if (isProfileModalOpen.value) {
-		closeProfileModal();
-	}
 }
 
 function applyTheme(nextTheme) {
 	theme.value = nextTheme;
 	document.documentElement.classList.toggle('dark', nextTheme === 'dark');
-	window.localStorage.setItem('omnicloud-theme', nextTheme);
+	window.localStorage.setItem('unicloud-theme', nextTheme);
 }
 
 function toggleTheme() {
@@ -188,21 +175,11 @@ const navItems = computed(() => [
 	{ id: 'starred', label: t('nav.starred'), icon: IconStar, activeIcon: IconStarFilled, to: '/starred' },
 	{ id: 'storage', label: t('nav.storage'), icon: IconCloud, activeIcon: IconCloudFilled, to: '/quota' },
 ]);
-
-const profileLinks = [
-	{ id: 'website', label: 'Website', href: 'https://tarmizi.id' },
-	{ id: 'github', label: 'GitHub', href: 'https://github.com/dimartarmizi' },
-	{ id: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/dimartarmizi' },
-	{ id: 'instagram', label: 'Instagram', href: 'https://www.instagram.com/dimartarmizi' },
-	{ id: 'facebook', label: 'Facebook', href: 'https://www.facebook.com/dimartarmizi' },
-	{ id: 'reddit', label: 'Reddit', href: 'https://www.reddit.com/user/dimartarmizi' },
-];
 </script>
 
 <template>
 	<div class="min-h-screen bg-[#f8fafd] text-[#202124] dark:bg-slate-900 dark:text-slate-100">
 		<HelpModal :open="isHelpModalOpen" @close="closeHelpModal" />
-		<ProfileModal :open="isProfileModalOpen" :profile-links="profileLinks" @close="closeProfileModal" />
 		<LanguageModal :open="isLanguageModalOpen" @close="closeLanguageModal" />
 
 		<header class="grid h-16 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 px-3 sm:gap-4 sm:px-4 lg:grid-cols-[244px_minmax(320px,720px)_1fr] lg:gap-3 lg:pr-4">
@@ -211,10 +188,8 @@ const profileLinks = [
 					<IconMenu2 :size="22" :stroke="2" />
 				</button>
 				<div class="hidden items-center gap-2 lg:flex">
-					<button type="button" class="grid size-11 place-items-center rounded-2xl bg-[#1a73e8] text-white transition hover:scale-[1.03] hover:bg-[#1765cc] focus:outline-none focus:ring-4 focus:ring-[#1a73e8]/20 dark:bg-[#3b82f6] dark:text-white dark:hover:bg-[#2563eb] dark:focus:ring-blue-400/20" :aria-label="t('header.openProfile')" @click="openProfileModal">
-						<IconCloudDataConnection :size="24" :stroke="2" />
-					</button>
-					<div class="text-[22px] font-medium text-[#5f6368] dark:text-slate-300">OmniCloud</div>
+					<img :src="logoUrl" alt="Unicloud Logo" class="size-11 object-contain drop-shadow-sm" />
+					<div class="text-[22px] font-medium text-[#5f6368] dark:text-slate-300">Unicloud</div>
 				</div>
 			</div>
 
@@ -250,10 +225,8 @@ const profileLinks = [
 				<div class="max-h-[calc(100vh-16px)] overflow-y-auto rounded-[28px] border border-[#dfe6f1] bg-white/95 p-4 text-[#202124] shadow-[0_20px_60px_rgba(15,23,42,0.22)] backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100">
 					<div class="mb-5 flex items-center justify-between gap-3">
 						<div class="flex items-center gap-2">
-							<span class="grid size-11 place-items-center rounded-2xl bg-[#1a73e8] text-white dark:bg-[#3b82f6] dark:text-white">
-								<IconCloudDataConnection :size="24" :stroke="2" />
-							</span>
-							<span class="text-xl font-medium text-[#5f6368] dark:text-slate-300">OmniCloud</span>
+							<img :src="logoUrl" alt="Unicloud Logo" class="size-11 object-contain drop-shadow-sm" />
+							<span class="text-xl font-medium text-[#5f6368] dark:text-slate-300">Unicloud</span>
 						</div>
 						<button type="button" class="grid size-10 place-items-center rounded-full text-[#5f6368] transition hover:bg-black/5 dark:text-slate-300 dark:hover:bg-white/10" :aria-label="t('header.closeNav')" @click="closeMobileNav">
 							<IconX :size="20" :stroke="2" />

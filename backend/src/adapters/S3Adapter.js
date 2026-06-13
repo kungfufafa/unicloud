@@ -7,6 +7,7 @@ import {
 	DeleteObjectCommand,
 	CopyObjectCommand,
 	PutObjectCommand,
+	HeadObjectCommand,
 } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import { BaseCloudAdapter } from './BaseCloudAdapter.js';
@@ -268,17 +269,38 @@ export class S3Adapter extends BaseCloudAdapter {
 	}
 
 	async getFileDetails(fileRecord) {
-		return {
-			name: fileRecord.file_name,
-			mime_type: fileRecord.mime_type,
-			size: Number(fileRecord.size || 0),
-			createdTime: fileRecord.remote_created_time,
-			modifiedTime: fileRecord.remote_modified_time,
-			webViewLink: null,
-			owner_email: this.account.email,
-			remote_parent_id: fileRecord.virtual_path,
-			provider: this.account.provider,
-		};
+		const { client, bucket } = this.getClient();
+		const key = fileRecord.remote_file_id || toKey(fileRecord.virtual_path, fileRecord.file_name);
+
+		try {
+			const response = await client.send(
+				new HeadObjectCommand({
+					Bucket: bucket,
+					Key: key,
+				}),
+			);
+
+			return {
+				name: keyToName(key),
+				file_name: keyToName(key),
+				is_folder: key.endsWith(FOLDER_MARKER),
+				mimeType: response.ContentType || 'application/octet-stream',
+				mime_type: response.ContentType || 'application/octet-stream',
+				size: Number(response.ContentLength ?? 0),
+				createdTime: null,
+				modifiedTime: response.LastModified ? new Date(response.LastModified).toISOString() : null,
+				webViewLink: null,
+				owner_email: this.account.email,
+				remote_file_id: key,
+				remote_parent_id: keyToVirtualPath(key),
+				provider: this.account.provider,
+			};
+		} catch (error) {
+			if (error.name === 'NotFound' || error.name === 'NoSuchKey' || error.$metadata?.httpStatusCode === 404) {
+				throw new Error('S3 item not found');
+			}
+			throw error;
+		}
 	}
 }
 

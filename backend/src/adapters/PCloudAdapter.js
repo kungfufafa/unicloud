@@ -1,4 +1,8 @@
 import { Readable } from 'stream';
+import fs from 'node:fs';
+import { openAsBlob } from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import { BaseCloudAdapter } from './BaseCloudAdapter.js';
 import { decryptJson } from '../utils/crypto.js';
 import { pcloudGet, pcloudLogin } from '../utils/pcloudClient.js';
@@ -159,47 +163,63 @@ export class PCloudAdapter extends BaseCloudAdapter {
 		const normalized = normalizeVirtualPath(virtualPath);
 		const folderPath = normalized === '/' ? '/' : normalized.replace(/\/+$/, '');
 
-		const chunks = [];
-		let received = 0;
-		for await (const chunk of stream) {
-			const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-			chunks.push(buffer);
-			received += buffer.length;
-			if (typeof onProgress === 'function') {
-				onProgress(received);
+		let tempFilePath = '';
+		try {
+			const tempDir = path.resolve(process.cwd(), 'backend/temp_uploads');
+			if (!fs.existsSync(tempDir)) {
+				fs.mkdirSync(tempDir, { recursive: true });
+			}
+			tempFilePath = path.join(tempDir, `pcloud-${crypto.randomUUID()}.tmp`);
+
+			const writeStream = fs.createWriteStream(tempFilePath);
+			let received = 0;
+			const progressStream = this.createProgressStream((bytes) => {
+				received = bytes;
+				if (onProgress) onProgress(bytes);
+			});
+
+			await new Promise((resolve, reject) => {
+				const pipeline = stream.pipe(progressStream).pipe(writeStream);
+				pipeline.on('finish', resolve);
+				pipeline.on('error', reject);
+			});
+
+			const blob = await openAsBlob(tempFilePath);
+			const form = new FormData();
+			form.set('auth', auth);
+			form.set('path', folderPath);
+			form.set('filename', fileName);
+			form.set('nopartial', '1');
+			form.append('file', blob, fileName);
+
+			const response = await fetch(`https://${host}/uploadfile`, {
+				method: 'POST',
+				body: form,
+			});
+
+			const payload = await response.json().catch(() => null);
+			if (!payload || payload.result !== 0) {
+				const message = payload?.error || `pCloud upload failed (HTTP ${response.status})`;
+				throw new Error(message);
+			}
+
+			const meta = (payload.metadata || [])[0] || {};
+			return {
+				remoteFileId: meta.fileid ? `f${meta.fileid}` : undefined,
+				remoteParentId: normalized,
+				size: Number(meta.size || received || size || 0),
+				fileName: meta.name || fileName,
+				mimeType,
+			};
+		} finally {
+			if (tempFilePath && fs.existsSync(tempFilePath)) {
+				try {
+					fs.unlinkSync(tempFilePath);
+				} catch (err) {
+					console.warn(`pCloud: failed to delete temp file ${tempFilePath}:`, err.message);
+				}
 			}
 		}
-		const fileBuffer = Buffer.concat(chunks, received);
-		if (size && received !== size) {
-			console.warn(`pCloud upload size mismatch: expected ${size}, received ${received}`);
-		}
-
-		const form = new FormData();
-		form.set('auth', auth);
-		form.set('path', folderPath);
-		form.set('filename', fileName);
-		form.set('nopartial', '1');
-		form.append('file', new Blob([fileBuffer], { type: mimeType || 'application/octet-stream' }), fileName);
-
-		const response = await fetch(`https://${host}/uploadfile`, {
-			method: 'POST',
-			body: form,
-		});
-
-		const payload = await response.json().catch(() => null);
-		if (!payload || payload.result !== 0) {
-			const message = payload?.error || `pCloud upload failed (HTTP ${response.status})`;
-			throw new Error(message);
-		}
-
-		const meta = (payload.metadata || [])[0] || {};
-		return {
-			remoteFileId: meta.fileid ? `f${meta.fileid}` : undefined,
-			remoteParentId: normalized,
-			size: Number(meta.size || size || 0),
-			fileName: meta.name || fileName,
-			mimeType,
-		};
 	}
 
 	async createFolder({ name, virtualPath = '/' }) {
@@ -256,16 +276,34 @@ export class PCloudAdapter extends BaseCloudAdapter {
 	}
 
 	async getFileDetails(fileRecord) {
-		return {
-			name: fileRecord.file_name,
-			mime_type: fileRecord.mime_type,
-			size: Number(fileRecord.size || 0),
-			createdTime: fileRecord.remote_created_time,
-			modifiedTime: fileRecord.remote_modified_time,
-			webViewLink: null,
-			owner_email: this.account.email,
-			remote_parent_id: fileRecord.virtual_path,
-			provider: 'pcloud',
-		};
+		const params = this.idParams(fileRecord);
+		const isFolder = fileRecord.remote_file_id ? fileRecord.remote_file_id.startsWith('d') : fileRecord.is_folder;
+		const method = isFolder ? 'listfolder' : 'stat';
+
+		try {
+			const payload = await this.call(method, params);
+			const meta = payload.metadata || {};
+
+			return {
+				name: meta.name || fileRecord.file_name,
+				file_name: meta.name || fileRecord.file_name,
+				is_folder: Boolean(meta.isfolder),
+				mimeType: meta.isfolder ? null : meta.contenttype || 'application/octet-stream',
+				mime_type: meta.isfolder ? null : meta.contenttype || 'application/octet-stream',
+				size: meta.isfolder ? 0 : Number(meta.size || 0),
+				createdTime: toIsoDate(meta.created),
+				modifiedTime: toIsoDate(meta.modified),
+				webViewLink: null,
+				owner_email: this.account.email,
+				remote_file_id: fileRecord.remote_file_id || (meta.isfolder ? `d${meta.folderid}` : `f${meta.fileid}`),
+				remote_parent_id: fileRecord.virtual_path,
+				provider: 'pcloud',
+			};
+		} catch (error) {
+			if (error.result === 2002 || error.result === 2009 || error.result === 2005) {
+				throw new Error('pCloud item not found');
+			}
+			throw error;
+		}
 	}
 }

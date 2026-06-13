@@ -293,6 +293,21 @@ async function reconnectAccount(account) {
 		return;
 	}
 
+	if (account.provider === 'yandex') {
+		await connectYandex();
+		return;
+	}
+
+	if (account.provider === 'pcloud') {
+		openPCloudModal();
+		return;
+	}
+
+	if (account.provider === 's3') {
+		openS3Modal();
+		return;
+	}
+
 	actionError.value = t('storage.reconnectNotSupported', { provider: providerLabel(account.provider) });
 }
 

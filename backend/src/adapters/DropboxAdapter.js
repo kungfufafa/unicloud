@@ -220,37 +220,121 @@ export class DropboxAdapter extends BaseCloudAdapter {
 		};
 	}
 
-	async uploadStream({ stream, size, fileName, mimeType, virtualPath = '/', onProgress }) {
+	async uploadStream({ stream, size, fileName, mimeType, virtualPath = '/', onProgress }, { mode = 'add' } = {}) {
 		const parentPath = await this.ensureRemotePath(virtualPath);
 		const targetPath = joinDropboxPath(parentPath || '/', fileName);
-		const progressStream = this.createProgressStream(onProgress);
-		const response = await this.content('/files/upload', {
-			args: {
-				path: targetPath,
-				mode: 'add',
-				autorename: true,
-				mute: false,
-				strict_conflict: false,
-			},
-			body: stream.pipe(progressStream),
+		const limit = 150 * 1024 * 1024;
+		const uploadMode = mode === 'overwrite' ? 'overwrite' : 'add';
+		const autorename = mode === 'autorename';
+
+		if (size && size <= limit) {
+			const progressStream = this.createProgressStream(onProgress);
+			const response = await this.content('/files/upload', {
+				args: {
+					path: targetPath,
+					mode: uploadMode,
+					autorename,
+					mute: false,
+					strict_conflict: false,
+				},
+				body: stream.pipe(progressStream),
+				contentType: 'application/octet-stream',
+			});
+
+			const errorResponse = response.ok ? null : response.clone();
+			const payload = await response.json().catch(() => null);
+			if (!response.ok) {
+				const message = payload
+					? parseDropboxError(payload, 'Failed to upload file to Dropbox')
+					: await parseDropboxContentErrorResponse(errorResponse, 'Failed to upload file to Dropbox');
+				const error = new Error(message);
+				error.status = response.status;
+				throw error;
+			}
+
+			return {
+				remoteFileId: payload.id || payload.path_lower,
+				remoteParentId: parentPath || '/',
+				size: Number(payload.size || size || 0),
+				fileName: payload.name || fileName,
+				mimeType,
+			};
+		}
+
+		// Resumable Session Upload
+		const startResponse = await this.content('/files/upload_session/start', {
+			args: { close: false },
+			body: null,
 			contentType: 'application/octet-stream',
 		});
 
-		const errorResponse = response.ok ? null : response.clone();
-		const payload = await response.json().catch(() => null);
-		if (!response.ok) {
+		if (!startResponse.ok) {
+			const payload = await startResponse.json().catch(() => null);
+			throw new Error(parseDropboxError(payload, 'Failed to start Dropbox upload session'));
+		}
+
+		const { session_id } = await startResponse.json();
+
+		const chunkSize = 4 * 1024 * 1024; // 4MB chunk size
+		let buffer = Buffer.alloc(0);
+		let offset = 0;
+
+		for await (const chunk of stream) {
+			buffer = Buffer.concat([buffer, chunk]);
+
+			while (buffer.length >= chunkSize) {
+				const chunkToUpload = buffer.subarray(0, chunkSize);
+				buffer = buffer.subarray(chunkSize);
+
+				const appendResponse = await this.content('/files/upload_session/append_v2', {
+					args: {
+						cursor: { session_id, offset },
+						close: false,
+					},
+					body: chunkToUpload,
+					contentType: 'application/octet-stream',
+				});
+
+				if (!appendResponse.ok) {
+					const payload = await appendResponse.json().catch(() => null);
+					throw new Error(parseDropboxError(payload, 'Failed to append chunk to Dropbox upload session'));
+				}
+
+				await appendResponse.text();
+
+				offset += chunkToUpload.length;
+				if (onProgress) onProgress(offset);
+			}
+		}
+
+		const finishResponse = await this.content('/files/upload_session/finish', {
+			args: {
+				cursor: { session_id, offset },
+				commit: {
+					path: targetPath,
+					mode: uploadMode,
+					autorename,
+					mute: false,
+					strict_conflict: false,
+				},
+			},
+			body: buffer,
+			contentType: 'application/octet-stream',
+		});
+
+		const errorResponse = finishResponse.ok ? null : finishResponse.clone();
+		const payload = await finishResponse.json().catch(() => null);
+		if (!finishResponse.ok) {
 			const message = payload
-				? parseDropboxError(payload, 'Failed to upload file to Dropbox')
-				: await parseDropboxContentErrorResponse(errorResponse, 'Failed to upload file to Dropbox');
-			const error = new Error(message);
-			error.status = response.status;
-			throw error;
+				? parseDropboxError(payload, 'Failed to finish Dropbox upload session')
+				: await parseDropboxContentErrorResponse(errorResponse, 'Failed to finish Dropbox upload session');
+			throw new Error(message);
 		}
 
 		return {
 			remoteFileId: payload.id || payload.path_lower,
 			remoteParentId: parentPath || '/',
-			size: Number(payload.size || size || 0),
+			size: Number(payload.size || (offset + buffer.length)),
 			fileName: payload.name || fileName,
 			mimeType,
 		};

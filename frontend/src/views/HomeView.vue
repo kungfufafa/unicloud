@@ -97,9 +97,7 @@ onMounted(loadPage);
 				<h1 class="m-0 text-2xl font-normal text-[#202124] dark:text-slate-100">{{ t('home.title') }}</h1>
 
 				<div class="flex items-center gap-2">
-					<button type="button" class="grid size-9 place-items-center rounded-full text-[#5f6368] hover:bg-black/5 dark:text-slate-400 dark:hover:bg-white/8">
-						<IconInfoCircle :size="18" :stroke="2" />
-					</button>
+
 					<button type="button" class="grid size-9 place-items-center rounded-full text-[#5f6368] hover:bg-black/5 dark:text-slate-400 dark:hover:bg-white/8">
 						<IconLayoutList :size="18" :stroke="2" />
 					</button>

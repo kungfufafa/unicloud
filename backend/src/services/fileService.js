@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { db } from '../config/database.js';
 
-function normalizePath(input = '/') {
+export function normalizePath(input = '/') {
 	if (!input || input === '/') return '/';
 	const cleaned = input.startsWith('/') ? input : `/${input}`;
 	return cleaned.endsWith('/') ? cleaned : `${cleaned}/`;
@@ -20,8 +20,21 @@ function buildDisplayNames(rows) {
 	}));
 }
 
-export function listFilesByPath(userId, virtualPath = '/') {
+export function listFilesByPath(userId, virtualPath = '/', options = {}) {
 	const normalized = normalizePath(virtualPath);
+	const filters = [];
+	const params = [userId, normalized];
+
+	if (options.accountId) {
+		filters.push('fm.cloud_account_id = ?');
+		params.push(options.accountId);
+	}
+
+	if (options.foldersOnly) {
+		filters.push('fm.is_folder = 1');
+	}
+
+	const extraWhere = filters.length ? ` AND ${filters.join(' AND ')}` : '';
 	const rows = db
 		.prepare(`
       SELECT
@@ -31,9 +44,10 @@ export function listFilesByPath(userId, virtualPath = '/') {
 			WHERE fm.user_id = ?
 				AND fm.virtual_path = ?
 				AND ca.status = 'active'
+				${extraWhere}
       ORDER BY fm.is_folder DESC, fm.file_name COLLATE NOCASE ASC
     `)
-		.all(userId, normalized);
+		.all(...params);
 
 	return buildDisplayNames(rows);
 }
@@ -79,6 +93,49 @@ export function getFileById(userId, id) {
 
 	if (!row) return row;
 	return buildDisplayNames([row])[0];
+}
+
+export function listFilesByAccountPath(userId, cloudAccountId, virtualPath = '/', options = {}) {
+	return listFilesByPath(userId, virtualPath, {
+		...options,
+		accountId: cloudAccountId,
+	});
+}
+
+export function findFileInAccountPath(userId, cloudAccountId, virtualPath = '/', fileName) {
+	const row = db
+		.prepare(`
+      SELECT fm.*, ca.provider, ca.email
+      FROM file_metadata fm
+      INNER JOIN cloud_accounts ca ON ca.id = fm.cloud_account_id
+      WHERE fm.user_id = ?
+        AND fm.cloud_account_id = ?
+        AND fm.virtual_path = ?
+        AND fm.file_name = ?
+        AND ca.status = 'active'
+    `)
+		.get(userId, cloudAccountId, normalizePath(virtualPath), fileName);
+
+	if (!row) return row;
+	return buildDisplayNames([row])[0];
+}
+
+export function listFilesRecursive(userId, cloudAccountId, rootFolder) {
+	const rootPath = normalizePath(`${normalizePath(rootFolder.virtual_path)}${rootFolder.file_name}`);
+	const rows = db
+		.prepare(`
+      SELECT fm.*, ca.provider, ca.email
+      FROM file_metadata fm
+      INNER JOIN cloud_accounts ca ON ca.id = fm.cloud_account_id
+      WHERE fm.user_id = ?
+        AND fm.cloud_account_id = ?
+        AND fm.virtual_path LIKE ?
+        AND ca.status = 'active'
+      ORDER BY fm.virtual_path ASC, fm.is_folder DESC, fm.file_name COLLATE NOCASE ASC
+    `)
+		.all(userId, cloudAccountId, `${rootPath}%`);
+
+	return buildDisplayNames(rows);
 }
 
 export function getFileByRemoteId(userId, cloudAccountId, remoteFileId) {

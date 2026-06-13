@@ -285,16 +285,32 @@ export class YandexAdapter extends BaseCloudAdapter {
 	}
 
 	async getFileDetails(fileRecord) {
-		return {
-			name: fileRecord.file_name,
-			mime_type: fileRecord.mime_type,
-			size: Number(fileRecord.size || 0),
-			createdTime: fileRecord.remote_created_time,
-			modifiedTime: fileRecord.remote_modified_time,
-			webViewLink: null,
-			owner_email: this.account.email,
-			remote_parent_id: fileRecord.virtual_path,
-			provider: 'yandex',
-		};
+		const path = this.resolvePath(fileRecord);
+		try {
+			const payload = await this.request('/resources', {
+				query: { path, limit: 0 },
+			});
+			const isFolder = payload.type === 'dir';
+			return {
+				name: payload.name,
+				file_name: payload.name,
+				is_folder: isFolder,
+				mimeType: isFolder ? null : payload.mime_type || 'application/octet-stream',
+				mime_type: isFolder ? null : payload.mime_type || 'application/octet-stream',
+				size: isFolder ? 0 : Number(payload.size || 0),
+				createdTime: payload.created || null,
+				modifiedTime: payload.modified || null,
+				webViewLink: payload.public_url || null,
+				owner_email: this.account.email,
+				remote_file_id: path,
+				remote_parent_id: resourcePathToVirtual(payload.path),
+				provider: 'yandex',
+			};
+		} catch (error) {
+			if (error.status === 404 || error.message.includes('not_found')) {
+				throw new Error('Yandex item not found');
+			}
+			throw error;
+		}
 	}
 }

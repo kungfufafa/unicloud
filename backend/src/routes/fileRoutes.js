@@ -174,7 +174,10 @@ router.get('/files', async (req, res, next) => {
 				? listRecentFiles(req.user.id)
 				: req.query.shared === '1'
 					? await listSharedWithMeFiles(req.user.id)
-					: listFilesByPath(req.user.id, req.query.path || '/');
+					: listFilesByPath(req.user.id, req.query.path || '/', {
+						accountId: req.query.account_id || null,
+						foldersOnly: req.query.folders === '1',
+					});
 		res.json({ data: files });
 	} catch (error) {
 		next(error);

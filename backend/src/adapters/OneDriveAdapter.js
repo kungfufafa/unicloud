@@ -287,30 +287,132 @@ export class OneDriveAdapter extends BaseCloudAdapter {
 
 	async uploadStream({ stream, size, fileName, mimeType, virtualPath = '/', remoteParentId, onProgress }) {
 		const parentId = remoteParentId || await this.ensureRemotePath(virtualPath);
-		const progressStream = this.createProgressStream(onProgress);
-		const body = stream.pipe(progressStream);
-		const uploadPath = `/me/drive/items/${encodeURIComponent(parentId)}:/${encodePathSegment(fileName)}:/content`;
-		const response = await this.requestGraph(`https://graph.microsoft.com/v1.0${uploadPath}`, {
-			method: 'PUT',
-			headers: {
-				'Content-Type': mimeType || 'application/octet-stream',
-				...(size ? { 'Content-Length': String(size) } : {}),
-			},
-			body,
-			duplex: 'half',
-		});
+		const limit = 4 * 1024 * 1024;
 
-		const payload = await response.json();
-		if (!response.ok) {
-			throw new Error(payload.error?.message || 'Failed to upload file to OneDrive');
+		if (size && size <= limit) {
+			const progressStream = this.createProgressStream(onProgress);
+			const body = stream.pipe(progressStream);
+			const uploadPath = `/me/drive/items/${encodeURIComponent(parentId)}:/${encodePathSegment(fileName)}:/content`;
+			const response = await this.requestGraph(`https://graph.microsoft.com/v1.0${uploadPath}`, {
+				method: 'PUT',
+				headers: {
+					'Content-Type': mimeType || 'application/octet-stream',
+					'Content-Length': String(size),
+				},
+				body,
+				duplex: 'half',
+			});
+
+			const payload = await response.json();
+			if (!response.ok) {
+				throw new Error(payload.error?.message || 'Failed to upload file to OneDrive');
+			}
+
+			return {
+				remoteFileId: payload.id,
+				remoteParentId: payload.parentReference?.id || parentId,
+				size: Number(payload.size || size || 0),
+				fileName: payload.name || fileName,
+				mimeType: payload.file?.mimeType || mimeType,
+			};
 		}
 
+		// Use Resumable/Chunked Upload Session
+		const sessionPayload = await this.graph(`/me/drive/items/${encodeURIComponent(parentId)}:/${encodePathSegment(fileName)}:/createUploadSession`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify({
+				item: {
+					'@microsoft.graph.conflictBehavior': 'replace',
+					name: fileName,
+				},
+			}),
+		});
+
+		const uploadUrl = sessionPayload.uploadUrl;
+		if (!uploadUrl) {
+			throw new Error('OneDrive did not return an upload URL for chunked session');
+		}
+
+		const chunkSize = 3276800; // 3.125 MiB (multiple of 320 KiB)
+		let buffer = Buffer.alloc(0);
+		let offset = 0;
+		let finalPayload = null;
+
+		for await (const chunk of stream) {
+			buffer = Buffer.concat([buffer, chunk]);
+
+			while (buffer.length >= chunkSize) {
+				const chunkToUpload = buffer.subarray(0, chunkSize);
+				buffer = buffer.subarray(chunkSize);
+
+				const start = offset;
+				const end = offset + chunkToUpload.length - 1;
+				const total = size || '*';
+
+				const res = await fetch(uploadUrl, {
+					method: 'PUT',
+					headers: {
+						'Content-Length': String(chunkToUpload.length),
+						'Content-Range': `bytes ${start}-${end}/${total}`,
+					},
+					body: chunkToUpload,
+				});
+
+				const payload = await res.json().catch(() => null);
+				if (!res.ok) {
+					throw new Error(payload?.error?.message || `OneDrive chunk upload failed (HTTP ${res.status})`);
+				}
+
+				offset += chunkToUpload.length;
+				if (onProgress) onProgress(offset);
+				finalPayload = payload;
+			}
+		}
+
+		if (!buffer.length) {
+			if (!finalPayload?.id) {
+				throw new Error('OneDrive upload session completed without returning file metadata');
+			}
+			return {
+				remoteFileId: finalPayload.id,
+				remoteParentId: finalPayload.parentReference?.id || parentId,
+				size: Number(finalPayload.size || offset),
+				fileName: finalPayload.name || fileName,
+				mimeType: finalPayload.file?.mimeType || mimeType,
+			};
+		}
+
+		// Upload remaining buffer
+		const start = offset;
+		const end = offset + buffer.length - 1;
+		const total = offset + buffer.length;
+
+		const res = await fetch(uploadUrl, {
+			method: 'PUT',
+			headers: {
+				'Content-Length': String(buffer.length),
+				'Content-Range': `bytes ${start}-${end}/${total}`,
+			},
+			body: buffer,
+		});
+
+		const payload = await res.json().catch(() => null);
+		if (!res.ok) {
+			throw new Error(payload?.error?.message || `OneDrive final chunk upload failed (HTTP ${res.status})`);
+		}
+		finalPayload = payload;
+		offset = total;
+		if (onProgress) onProgress(offset);
+
 		return {
-			remoteFileId: payload.id,
-			remoteParentId: payload.parentReference?.id || parentId,
-			size: Number(payload.size || size || 0),
-			fileName: payload.name || fileName,
-			mimeType: payload.file?.mimeType || mimeType,
+			remoteFileId: finalPayload.id,
+			remoteParentId: finalPayload.parentReference?.id || parentId,
+			size: Number(finalPayload.size || total),
+			fileName: finalPayload.name || fileName,
+			mimeType: finalPayload.file?.mimeType || mimeType,
 		};
 	}
 

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useCloudTransfersStore } from '../stores/cloudTransfers';
 import {
 	IconArrowRight,
 	IconCheck,
@@ -13,11 +14,14 @@ import {
 	IconFolderPlus,
 	IconLoader2,
 	IconTrash,
+	IconTransfer,
 	IconUpload,
 	IconX,
 } from '@tabler/icons-vue';
 
 const { t } = useI18n();
+
+const transferStore = useCloudTransfersStore();
 
 const props = defineProps({
 	uploads: { type: Array, required: true },
@@ -29,7 +33,20 @@ const emit = defineEmits(['close', 'close-item']);
 const isDismissed = ref(false);
 const isMinimized = ref(false);
 
-const rawUploads = computed(() => props.uploads);
+const rawUploads = computed(() => {
+	const mappedTransfers = transferStore.transfers
+		.filter((t) => !transferStore.dismissedIds.has(t.id))
+		.map((t) => ({
+			id: t.id,
+			type: 'cloud-transfer',
+			name: t.source_file_name || 'Cloud Transfer',
+			size: t.total_bytes,
+			progress_percentage: t.progress_percentage || 0,
+			status: t.status,
+			error: t.error_message,
+		}));
+	return [...props.uploads, ...mappedTransfers];
+});
 const visibleUploads = computed(() => {
 	const groups = [];
 	const indexes = new Map();
@@ -50,7 +67,7 @@ const visibleUploads = computed(() => {
 		const itemCount = group.batchTotal || group.items.length;
 		const statuses = group.items.map((item) => item.status);
 		const failedItem = group.items.find((item) => item.status === 'failed');
-		const activeItem = group.items.find((item) => !['completed', 'failed', 'cancelled'].includes(item.status));
+		const activeItem = group.items.find((item) => !['completed', 'failed', 'cancelled', 'partially_completed', 'skipped'].includes(item.status));
 		const progress = Math.round(group.items.reduce((sum, item) => sum + item.progress_percentage, 0) / group.items.length);
 		let status = activeItem?.status || group.status;
 
@@ -68,9 +85,16 @@ const visibleUploads = computed(() => {
 		};
 	});
 });
-const activeCount = computed(() => visibleUploads.value.filter((item) => !['completed', 'failed', 'cancelled'].includes(item.status)).length);
-const completedCount = computed(() => visibleUploads.value.filter((item) => item.status === 'completed').length);
+const activeCount = computed(() => visibleUploads.value.filter((item) => !['completed', 'failed', 'cancelled', 'partially_completed', 'skipped'].includes(item.status)).length);
+const completedCount = computed(() => visibleUploads.value.filter((item) => ['completed', 'partially_completed', 'skipped'].includes(item.status)).length);
 const failedCount = computed(() => visibleUploads.value.filter((item) => item.status === 'failed').length);
+
+const computedTotalProgress = computed(() => {
+	const activeItems = rawUploads.value.filter((item) => !['completed', 'failed', 'cancelled', 'partially_completed', 'skipped'].includes(item.status));
+	if (!activeItems.length) return 0;
+	const total = activeItems.reduce((sum, item) => sum + (Number(item.progress_percentage) || 0), 0);
+	return Math.round(total / activeItems.length);
+});
 
 const toastTitle = computed(() => {
 	const latestTask = visibleUploads.value[0];
@@ -84,6 +108,7 @@ const toastTitle = computed(() => {
 		'create-folder': t('upload.creating'),
 		rename: t('upload.renaming'),
 		delete: t('upload.deleting'),
+		'cloud-transfer': t('upload.transferring'),
 	};
 	const targetKind = latestTask.targetKind || 'item';
 
@@ -104,10 +129,24 @@ const summaryText = computed(() => {
 function closeToast() {
 	isDismissed.value = true;
 	emit('close');
+	transferStore.dismissAllTransfers();
 }
 
 function formatStatus(upload) {
 	if (upload.error) return upload.error;
+	if (upload.type === 'cloud-transfer') {
+		const transferLabels = {
+			pending: t('transfer.status.pending'),
+			queued: t('transfer.status.queued'),
+			transferring: t('transfer.status.transferring'),
+			completed: t('transfer.status.completed'),
+			failed: t('transfer.status.failed'),
+			cancelled: t('transfer.status.cancelled'),
+			partially_completed: t('transfer.status.partially_completed'),
+			skipped: t('transfer.status.skipped'),
+		};
+		return transferLabels[upload.status] || upload.status;
+	}
 	const statusLabels = {
 		pending: t('upload.waiting'),
 		uploading: t('upload.uploading'),
@@ -121,7 +160,24 @@ function formatStatus(upload) {
 }
 
 function canCancel(upload) {
+	if (upload.type === 'cloud-transfer') {
+		return ['pending', 'queued', 'transferring'].includes(upload.status);
+	}
 	return ['upload', 'download'].includes(upload.type) && ['pending', 'uploading', 'downloading'].includes(upload.status);
+}
+
+function handleCloseItem(id) {
+	const isTransfer = transferStore.transfers.some((t) => t.id === id);
+	if (isTransfer) {
+		const t = transferStore.transfers.find((t) => t.id === id);
+		if (['pending', 'queued', 'transferring'].includes(t?.status)) {
+			transferStore.cancelTransfer(id);
+		} else {
+			transferStore.dismissTransfer(id);
+		}
+		return;
+	}
+	emit('close-item', id);
 }
 
 function iconFor(upload) {
@@ -131,6 +187,7 @@ function iconFor(upload) {
 		'create-folder': IconFolderPlus,
 		rename: IconEdit,
 		delete: IconTrash,
+		'cloud-transfer': IconTransfer,
 	};
 	return icons[upload.type] || IconFileDescription;
 }
@@ -153,7 +210,7 @@ function iconFor(upload) {
 		<div v-show="!isMinimized">
 			<div class="flex h-9 items-center justify-between bg-[#fbfcff] px-5 text-sm text-[#5f6368] dark:bg-slate-800/70 dark:text-slate-300">
 				<span>{{ summaryText }}</span>
-				<span v-if="activeCount" class="font-medium text-[#1a73e8]">{{ totalProgress }}%</span>
+				<span v-if="activeCount" class="font-medium text-[#1a73e8]">{{ computedTotalProgress }}%</span>
 			</div>
 
 			<div class="max-h-[260px] overflow-y-auto py-2">
@@ -171,20 +228,20 @@ function iconFor(upload) {
 						<p class="truncate text-xs text-[#7b8087] dark:text-slate-400">{{ formatStatus(upload) }}</p>
 					</div>
 					<div class="grid place-items-end">
-						<button v-if="canCancel(upload)" type="button" class="relative grid size-7 place-items-center rounded-full text-[#5f6368] transition hover:bg-[#eef2f7] dark:text-slate-300 dark:hover:bg-slate-800" :title="t('upload.cancel')" @click="emit('close-item', upload.id)">
+						<button v-if="canCancel(upload)" type="button" class="relative grid size-7 place-items-center rounded-full text-[#5f6368] transition hover:bg-[#eef2f7] dark:text-slate-300 dark:hover:bg-slate-800" :title="t('upload.cancel')" @click="handleCloseItem(upload.id)">
 							<IconLoader2 :size="22" :stroke="2" class="absolute animate-spin text-[#1a73e8] transition-opacity group-hover:opacity-0" />
 							<IconX :size="18" :stroke="2.2" class="text-[#c5221f] opacity-0 transition-opacity group-hover:opacity-100" />
 						</button>
-						<IconLoader2 v-else-if="upload.status !== 'completed' && upload.status !== 'failed' && upload.status !== 'cancelled'" :size="22" :stroke="2" class="animate-spin text-[#1a73e8]" />
-						<button v-else-if="upload.status === 'completed'" type="button" class="relative grid size-7 place-items-center rounded-full text-[#5f6368] transition hover:bg-[#eef2f7] dark:text-slate-300 dark:hover:bg-slate-800" :title="t('upload.dismiss')" @click="emit('close-item', upload.id)">
+						<IconLoader2 v-else-if="upload.status !== 'completed' && upload.status !== 'failed' && upload.status !== 'cancelled' && upload.status !== 'partially_completed' && upload.status !== 'skipped'" :size="22" :stroke="2" class="animate-spin text-[#1a73e8]" />
+						<button v-else-if="upload.status === 'completed' || upload.status === 'partially_completed' || upload.status === 'skipped'" type="button" class="relative grid size-7 place-items-center rounded-full text-[#5f6368] transition hover:bg-[#eef2f7] dark:text-slate-300 dark:hover:bg-slate-800" :title="t('upload.dismiss')" @click="handleCloseItem(upload.id)">
 							<IconCheck :size="22" :stroke="2.2" class="absolute text-[#188038] transition-opacity group-hover:opacity-0" />
 							<IconFilter2X :size="18" :stroke="2.2" class="opacity-0 transition-opacity group-hover:opacity-100" />
 						</button>
-						<button v-else-if="upload.status === 'cancelled'" type="button" class="relative grid size-7 place-items-center rounded-full text-[#5f6368] transition hover:bg-[#eef2f7] dark:text-slate-300 dark:hover:bg-slate-800" :title="t('upload.dismiss')" @click="emit('close-item', upload.id)">
+						<button v-else-if="upload.status === 'cancelled'" type="button" class="relative grid size-7 place-items-center rounded-full text-[#5f6368] transition hover:bg-[#eef2f7] dark:text-slate-300 dark:hover:bg-slate-800" :title="t('upload.dismiss')" @click="handleCloseItem(upload.id)">
 							<IconX :size="20" :stroke="2.2" class="absolute text-[#c5221f] transition-opacity group-hover:opacity-0" />
 							<IconFilter2X :size="18" :stroke="2.2" class="opacity-0 transition-opacity group-hover:opacity-100" />
 						</button>
-						<button v-else type="button" class="grid size-7 place-items-center rounded-full text-[#5f6368] transition hover:bg-[#eef2f7] dark:text-slate-300 dark:hover:bg-slate-800" :title="t('upload.dismiss')" @click="emit('close-item', upload.id)">
+						<button v-else type="button" class="grid size-7 place-items-center rounded-full text-[#5f6368] transition hover:bg-[#eef2f7] dark:text-slate-300 dark:hover:bg-slate-800" :title="t('upload.dismiss')" @click="handleCloseItem(upload.id)">
 							<IconFilter2X :size="18" :stroke="2.2" />
 						</button>
 					</div>

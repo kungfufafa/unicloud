@@ -7,15 +7,30 @@ import fileRoutes from './routes/fileRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import allocationRoutes from './routes/allocationRoutes.js';
+import cloudTransferRoutes from './routes/cloudTransferRoutes.js';
 import { env } from './config/env.js';
 import { attachAuthContext } from './middleware/authMiddleware.js';
+import { redactSensitiveText } from './services/cloudTransferErrors.js';
+
+const LOCAL_DEV_ORIGIN_PATTERN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
+
+function isAllowedCorsOrigin(origin) {
+	if (!origin) return true;
+	if (env.corsOrigins.includes(origin)) return true;
+	return env.appMode === 'local' && LOCAL_DEV_ORIGIN_PATTERN.test(origin);
+}
 
 export function createApp() {
 	const app = express();
 
 	app.use(
 		cors({
-			origin: env.corsOrigin,
+			origin(origin, callback) {
+				if (isAllowedCorsOrigin(origin)) {
+					return callback(null, true);
+				}
+				return callback(new Error('Origin is not allowed by CORS'));
+			},
 			credentials: true,
 		}),
 	);
@@ -44,12 +59,13 @@ export function createApp() {
 	app.use('/api', uploadRoutes);
 	app.use('/api', settingsRoutes);
 	app.use('/api', allocationRoutes);
+	app.use('/api', cloudTransferRoutes);
 
 	app.use((error, _req, res, _next) => {
-		console.error(error);
-		const status = /Authentication required/.test(error?.message || '') ? 401 : /Invalid|required|already|available|not found|unsupported|failed|Unable|Password|email/i.test(error?.message || '') ? 400 : 500;
+		console.error(redactSensitiveText(error?.stack || error?.message || String(error)));
+		const status = error.status || (/Authentication required/.test(error?.message || '') ? 401 : /Invalid|required|already|available|not found|unsupported|failed|Unable|Password|email/i.test(error?.message || '') ? 400 : 500);
 		res.status(status).json({
-			error: error.message || 'Internal server error',
+			error: redactSensitiveText(error.message || 'Internal server error'),
 		});
 	});
 

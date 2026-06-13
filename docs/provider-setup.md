@@ -1,12 +1,12 @@
 # Provider credential setup
 
-This guide explains how to create credentials for the cloud providers supported by OmniCloud.
+This guide explains how to create credentials for the cloud providers supported by Unicloud.
 
 Keep this guide separate from the main `README.md` so the README stays short while provider-specific setup can stay detailed.
 
-## Redirect URIs used by OmniCloud
+## Redirect URIs used by Unicloud
 
-Use these callback URLs while running OmniCloud locally:
+Use these callback URLs while running Unicloud locally:
 
 | Provider | Redirect URI |
 | --- | --- |
@@ -56,7 +56,7 @@ Sign in with the Google account that will own the OAuth app.
 
 1. Click the project selector in the top bar.
 2. Click **New Project** if you do not already have one.
-3. Name it, for example `OmniCloud Local`.
+3. Name it, for example `Unicloud Local`.
 4. Open the project.
 
 ### 3. Enable the Google Drive API
@@ -79,7 +79,7 @@ Sign in with the Google account that will own the OAuth app.
 1. Go to **APIs & Services** → **Credentials**.
 2. Click **Create Credentials** → **OAuth client ID**.
 3. Choose **Web application**.
-4. Name it, for example `OmniCloud API Local`.
+4. Name it, for example `Unicloud API Local`.
 5. Under **Authorized redirect URIs**, add:
 
    ```text
@@ -124,7 +124,7 @@ You can also reach app registrations from Azure Portal:
 
 1. Go to **Applications** → **App registrations**.
 2. Click **New registration**.
-3. Name it, for example `OmniCloud Local`.
+3. Name it, for example `Unicloud Local`.
 4. For **Supported account types**, choose one of:
    - **Accounts in any organizational directory and personal Microsoft accounts** for broad local testing.
    - **Personal Microsoft accounts only** if you only need personal OneDrive accounts.
@@ -150,7 +150,7 @@ For personal accounts and broad testing, `ONEDRIVE_TENANT_ID=common` is usually 
 
 1. Open **Certificates & secrets**.
 2. Click **New client secret**.
-3. Add a description, for example `OmniCloud local secret`.
+3. Add a description, for example `Unicloud local secret`.
 4. Choose an expiration.
 5. Click **Add**.
 6. Copy the **Value** immediately.
@@ -163,7 +163,7 @@ Use the **Value** as `ONEDRIVE_CLIENT_SECRET`, not the Secret ID.
 2. Click **Add a permission**.
 3. Choose **Microsoft Graph**.
 4. Choose **Delegated permissions**.
-5. Add file-related permissions needed by OmniCloud, such as:
+5. Add file-related permissions needed by Unicloud, such as:
 
    ```text
    Files.ReadWrite.All
@@ -190,7 +190,7 @@ ONEDRIVE_REDIRECT_URI=http://localhost:8787/api/accounts/onedrive/callback
 
 ## Dropbox
 
-Dropbox uses an app key and app secret. In OmniCloud they map to:
+Dropbox uses an app key and app secret. In Unicloud they map to:
 
 - **App key** → `DROPBOX_CLIENT_ID`
 - **App secret** → `DROPBOX_CLIENT_SECRET`
@@ -208,9 +208,9 @@ Sign in with the Dropbox account that will own the app.
 1. Click **Create app**.
 2. For **Choose an API**, select **Scoped access**.
 3. For access type, choose one:
-   - **Full Dropbox** if OmniCloud should access the user's whole Dropbox.
-   - **App folder** if OmniCloud should only access a dedicated app folder.
-4. Give the app a unique name, for example `OmniCloud Local`.
+   - **Full Dropbox** if Unicloud should access the user's whole Dropbox.
+   - **App folder** if Unicloud should only access a dedicated app folder.
+4. Give the app a unique name, for example `Unicloud Local`.
 5. Click **Create app**.
 
 ### 3. Add redirect URI
@@ -258,15 +258,15 @@ DROPBOX_REDIRECT_URI=http://localhost:8787/api/accounts/dropbox/callback
 
 - Dropbox calls the OAuth client ID an **App key**.
 - The redirect URI must match exactly.
-- OmniCloud requests offline access so it can keep using a refresh token.
+- Unicloud requests offline access so it can keep using a refresh token.
 
 ## MEGA
 
-MEGA does not require creating a developer OAuth application for OmniCloud.
+MEGA does not require creating a developer OAuth application for Unicloud.
 
 ### How MEGA connection works
 
-1. Start OmniCloud.
+1. Start Unicloud.
 2. Open the **Storage** page.
 3. Click **Connect** → **MEGA**.
 4. Enter:
@@ -275,7 +275,7 @@ MEGA does not require creating a developer OAuth application for OmniCloud.
    - 2FA code if your account uses two-factor authentication
 5. Submit the form.
 
-OmniCloud stores the MEGA session and credentials encrypted in the local SQLite database so it can sync and perform file operations later.
+Unicloud stores the MEGA session and credentials encrypted in the local SQLite database so it can sync and perform file operations later.
 
 ### Notes
 
@@ -285,7 +285,7 @@ OmniCloud stores the MEGA session and credentials encrypted in the local SQLite 
 
 ## What needs OAuth, and what does not
 
-OmniCloud supports two connection styles:
+Unicloud supports two connection styles:
 
 | Provider | OAuth app required? | What you prepare | Where you connect |
 | --- | --- | --- | --- |
@@ -308,13 +308,13 @@ pCloud does not require a developer OAuth application.
 
 ### How pCloud connection works
 
-1. Start OmniCloud.
+1. Start Unicloud.
 2. Open the **Storage** page.
 3. Click **Connect** → **pCloud**.
 4. Enter your pCloud email and password.
 5. Submit.
 
-OmniCloud logs in using pCloud's digest auth, stores the resulting auth token (and your credentials, encrypted) so it can re-login automatically when the token expires. Both the US (`api.pcloud.com`) and EU (`eapi.pcloud.com`) regions are detected automatically.
+Unicloud logs in using pCloud's digest auth, stores the resulting auth token (and your credentials, encrypted) so it can re-login automatically when the token expires. Both the US (`api.pcloud.com`) and EU (`eapi.pcloud.com`) regions are detected automatically.
 
 ### Notes
 
@@ -331,7 +331,7 @@ Yandex Disk uses a standard redirect OAuth flow, just like Google, OneDrive, and
 
    `https://oauth.yandex.com/client/new`
 
-2. Give the app a name, for example `OmniCloud Local`.
+2. Give the app a name, for example `Unicloud Local`.
 3. Under **Platforms**, choose **Web services** and set the **Redirect URI** to:
 
    ```text
@@ -358,7 +358,7 @@ YANDEX_CLIENT_SECRET=your_yandex_client_secret
 YANDEX_REDIRECT_URI=http://localhost:8787/api/accounts/yandex/callback
 ```
 
-### 3. Connect in OmniCloud
+### 3. Connect in Unicloud
 
 1. Open the **Storage** page and click **Connect** → **Yandex Disk**.
 2. You are redirected to Yandex to authorize.
@@ -367,25 +367,25 @@ YANDEX_REDIRECT_URI=http://localhost:8787/api/accounts/yandex/callback
 ### Notes
 
 - The redirect URI must match the one registered exactly.
-- OmniCloud stores the refresh token and refreshes the access token automatically.
+- Unicloud stores the refresh token and refreshes the access token automatically.
 - No user needs the client id/secret — that is the operator's app config.
 
 ## S3-compatible storage (Cloudflare R2, Backblaze B2, Tebi.io, Storj, iDrive e2, MinIO, and more)
 
 All S3-compatible services share a single adapter. None require OAuth — you generate access keys in each provider's console.
 
-The OmniCloud **Connect → S3** form has no provider presets: every field is entered manually, so the same form works with any S3-compatible service. Paste the access keys, bucket, endpoint, and region straight from your provider console.
+The Unicloud **Connect → S3** form has no provider presets: every field is entered manually, so the same form works with any S3-compatible service. Paste the access keys, bucket, endpoint, and region straight from your provider console.
 
 
 
 ### Fields in the form
 
 - **Access Key ID** and **Secret Access Key** — generated in the provider console.
-- **Bucket Name** — an existing bucket (OmniCloud verifies access with a `HeadBucket` check before saving). Use the exact bucket name from your console; a wrong name returns a clear "bucket not found" error.
+- **Bucket Name** — an existing bucket (Unicloud verifies access with a `HeadBucket` check before saving). Use the exact bucket name from your console; a wrong name returns a clear "bucket not found" error.
 - **Region** — type the region for your bucket; defaults to `auto` if left blank.
 - **Endpoint** — required. Paste the S3 endpoint URL for your provider (e.g. `https://s3.tebi.io`).
 - **Display Name** (optional) — a friendly label shown in the UI.
-- **Quota (GB)** (optional) — object storage does not report a quota, so OmniCloud uses this value for allocation math. Defaults to 10 GB if left blank.
+- **Quota (GB)** (optional) — object storage does not report a quota, so Unicloud uses this value for allocation math. Defaults to 10 GB if left blank.
 
 ### Notes
 
@@ -394,15 +394,33 @@ The OmniCloud **Connect → S3** form has no provider presets: every field is en
 - For Backblaze B2, the S3 endpoint region must match the region shown for your bucket.
 - No `.env` changes are needed for S3 — everything is entered in the form and stored encrypted.
 
+## Cross-cloud transfers
+
+Unicloud can create manual copy, move, and backup jobs between connected accounts. A transfer reads from the source provider and writes to the destination provider through the backend worker.
+
+Provider permissions needed:
+
+- Copy and backup need read permission on the source account and write/list permission on the destination account.
+- Move needs source delete permission in addition to source read and destination write/list.
+- Replace conflict handling may delete or overwrite the existing destination item, so the destination account needs delete/write permission for that path.
+
+Operational notes:
+
+- The backend avoids temporary files for MVP transfer jobs.
+- Move mode only deletes the source after the destination upload is completed and verified.
+- Failed jobs can be retried up to three times when the error is transient.
+- Permanent errors such as permission denied, missing source file, missing destination folder, and insufficient storage are not auto-retried.
+- The current pCloud upload adapter buffers the incoming stream in memory. Large pCloud destination transfers are guarded by `UNICLOUD_PCLOUD_TRANSFER_MEMORY_LIMIT_BYTES` and should be treated cautiously until the adapter supports true streaming upload.
+
 ## After editing `.env`
 
 Restart the API server so the new values are loaded:
 
 ```text
-npm run dev
+yarn dev
 ```
 
-Then open OmniCloud and connect accounts from the **Storage** page. For the redirect-based providers (Google Drive, OneDrive, Dropbox, Yandex Disk), you are sent to the provider to authorize and then returned to the **Storage** page — you stay on that page the whole time.
+Then open Unicloud and connect accounts from the **Storage** page. For the redirect-based providers (Google Drive, OneDrive, Dropbox, Yandex Disk), you are sent to the provider to authorize and then returned to the **Storage** page — you stay on that page the whole time.
 
 ## Troubleshooting
 
@@ -426,7 +444,7 @@ Some Microsoft work or school accounts require admin consent. Use a personal Mic
 
 ### Dropbox refresh token is missing
 
-Make sure you are using the OmniCloud connect flow. The backend requests offline access automatically.
+Make sure you are using the Unicloud connect flow. The backend requests offline access automatically.
 
 ### MEGA temporary error
 

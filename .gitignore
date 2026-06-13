@@ -20,6 +20,14 @@ backend/credentials.json
 # Database and local runtime data
 backend/omnicloud.db
 backend/omnicloud.db-*
+backend/unicloud.db
+backend/unicloud.db-*
+backend/*.db
+backend/*.db-shm
+backend/*.db-wal
+*.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
 

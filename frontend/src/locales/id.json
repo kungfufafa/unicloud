@@ -64,7 +64,8 @@
 		"success": "Berhasil",
 		"error": "Kesalahan",
 		"retry": "Coba lagi",
-		"name": "Nama"
+		"name": "Nama",
+		"items": "item"
 	},
 	"nav": {
 		"home": "Beranda",
@@ -72,11 +73,12 @@
 		"shared": "Dibagikan",
 		"recent": "Terbaru",
 		"starred": "Berbintang",
+		"transfers": "Transfer",
 		"storage": "Penyimpanan",
 		"trash": "Sampah"
 	},
 	"header": {
-		"searchPlaceholder": "Telusuri di OmniCloud",
+		"searchPlaceholder": "Telusuri di Unicloud",
 		"openNav": "Buka menu navigasi",
 		"closeNav": "Tutup menu navigasi",
 		"openProfile": "Buka profil creator",
@@ -188,7 +190,7 @@
 		"lastSync": "Sinkronisasi terakhir: {date}",
 		"disconnectAccount": "Putuskan akun",
 		"disconnectConfirm": "Putuskan akun {email}?",
-		"disconnectConfirmDesc": "Akun akan dihapus dari OmniCloud tapi data di cloud asli tetap aman."
+		"disconnectConfirmDesc": "Akun akan dihapus dari Unicloud tapi data di cloud asli tetap aman."
 	},
 	"providers": {
 		"googleDrive": "Google Drive",
@@ -247,36 +249,36 @@
 		}
 	},
 	"help": {
-		"title": "Bantuan cepat OmniCloud",
+		"title": "Bantuan cepat Unicloud",
 		"centerTitle": "Pusat Bantuan",
-		"subtitle": "Ringkasan singkat untuk membantu Anda memahami alur utama OmniCloud dengan lebih cepat.",
+		"subtitle": "Ringkasan singkat untuk membantu Anda memahami alur utama Unicloud dengan lebih cepat.",
 		"createFolder": "Buat folder baru",
 		"createFolderDesc": "Gunakan tombol Baru untuk membuat folder baru langsung dari penyimpanan aktif.",
 		"uploadFiles": "Upload file atau folder",
 		"uploadFilesDesc": "Unggah file maupun folder dan pantau progresnya lewat notifikasi proses di aplikasi.",
 		"searchFiles": "Cari file lebih cepat",
-		"searchFilesDesc": "Manfaatkan kolom pencarian di bagian atas untuk menelusuri file di OmniCloud.",
+		"searchFilesDesc": "Manfaatkan kolom pencarian di bagian atas untuk menelusuri file di Unicloud.",
 		"usageTips": "Tips penggunaan",
 		"usageTipsList": [
 			"Gunakan menu sidebar untuk berpindah antara beranda, drive, dan ringkasan penyimpanan.",
-			"Klik logo OmniCloud di desktop untuk membuka profil creator dan informasi proyek open source.",
+			"Gunakan fitur Transfer Cloud untuk menyalin, memindahkan, atau mem-backup file antar akun cloud secara langsung.",
 			"Tekan tombol Esc untuk menutup dialog yang sedang terbuka."
 		],
 		"connectAccount": "Cara menghubungkan akun cloud",
 		"connectAccountSteps": [
 			"Buka halaman Penyimpanan, lalu tekan tombol Hubungkan untuk memilih provider seperti Google Drive, OneDrive, Dropbox, atau MEGA.",
 			"Setelah itu ikuti proses login atau otorisasi sesuai provider. Jika akun terputus, suspended, atau token sudah tidak valid, gunakan tombol Connect untuk mencoba koneksi ulang.",
-			"Sesudah berhasil terhubung, kapasitas penyimpanan dan file dari akun tersebut akan tampil otomatis di OmniCloud."
+			"Sesudah berhasil terhubung, kapasitas penyimpanan dan file dari akun tersebut akan tampil otomatis di Unicloud."
 		],
-		"howItWorks": "Cara kerja OmniCloud",
-		"howItWorksStep1": "Anda menghubungkan beberapa akun cloud dari berbagai provider ke dalam satu dashboard OmniCloud.",
+		"howItWorks": "Cara kerja Unicloud",
+		"howItWorksStep1": "Anda menghubungkan beberapa akun cloud dari berbagai provider ke dalam satu dashboard Unicloud.",
 		"howItWorksStep2": "Aplikasi akan menyinkronkan metadata file dan kapasitas penyimpanan agar semua akun bisa dilihat dari satu tempat.",
-		"howItWorksStep3": "Saat Anda membuat folder, upload, rename, atau delete, OmniCloud akan meneruskan aksi itu ke provider terkait dan menampilkan progresnya di antarmuka.",
-		"howItWorksStep4": "Dengan begitu, OmniCloud berfungsi sebagai lapisan manajemen terpadu untuk banyak akun cloud dalam satu pengalaman yang lebih rapi."
+		"howItWorksStep3": "Saat Anda membuat folder, upload, rename, atau delete, Unicloud akan meneruskan aksi itu ke provider terkait dan menampilkan progresnya di antarmuka.",
+		"howItWorksStep4": "Dengan begitu, Unicloud berfungsi sebagai lapisan manajemen terpadu untuk banyak akun cloud dalam satu pengalaman yang lebih rapi."
 	},
 	"profile": {
 		"title": "Kredit",
-		"subtitle": "Tentang pembuat OmniCloud",
+		"subtitle": "Tentang pembuat Unicloud",
 		"letsConnect": "Mari Kita Terhubung",
 		"letsConnectDesc": "Ikuti perjalanan, karya, dan aktivitas terbaru saya melalui kanal resmi berikut",
 		"openSource": "Open Source di GitHub",
@@ -290,6 +292,7 @@
 		"renaming": "Mengganti nama",
 		"deleting": "Menghapus",
 		"processing": "Memproses",
+		"transferring": "Mentransfer",
 		"item": "item",
 		"items": "item",
 		"lessThanMinute": "Kurang dari satu menit lagi",
@@ -394,6 +397,44 @@
 		"allOwners": "Semua orang",
 		"type": "Jenis",
 		"modified": "Diubah"
+	},
+	"transfer": {
+		"action": "Transfer",
+		"title": "Transfer cloud",
+		"mode": "Mode",
+		"modeCopy": "Copy",
+		"modeMove": "Move",
+		"modeBackup": "Backup",
+		"destinationCloud": "Cloud tujuan",
+		"destinationFolder": "Folder tujuan",
+		"rootFolder": "Root",
+		"noFolders": "Tidak ada folder.",
+		"conflictStrategy": "Jika nama sama",
+		"conflictKeepBoth": "Simpan dua",
+		"conflictSkip": "Lewati",
+		"conflictReplace": "Ganti",
+		"conflictRename": "Nama baru",
+		"destinationName": "Nama tujuan",
+		"startTransfer": "Mulai transfer",
+		"historyTitle": "Transfer",
+		"historySubtitle": "Riwayat copy, move, dan backup antar cloud.",
+		"emptyHistory": "Belum ada transfer.",
+		"items": "item",
+		"modes": {
+			"copy": "Copy",
+			"move": "Move",
+			"backup": "Backup"
+		},
+		"status": {
+			"pending": "Pending",
+			"queued": "Antre",
+			"transferring": "Transfer",
+			"completed": "Selesai",
+			"failed": "Gagal",
+			"cancelled": "Dibatalkan",
+			"partially_completed": "Sebagian selesai",
+			"skipped": "Dilewati"
+		}
 	},
 	"preview": {
 		"loading": "Memuat preview...",

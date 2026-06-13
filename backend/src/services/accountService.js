@@ -1,5 +1,5 @@
 import { db } from '../config/database.js';
-import { encryptJson } from '../utils/crypto.js';
+import { decryptJson, encryptJson } from '../utils/crypto.js';
 
 export function listAccounts(userId) {
 	return db
@@ -40,6 +40,18 @@ export function markAccountStatus(userId, id, status) {
 		userId,
 		id,
 	);
+}
+
+export function assertAccountCredentialsReadable(userId, account, label = 'Cloud') {
+	try {
+		decryptJson(account.encrypted_credentials);
+	} catch {
+		markAccountStatus(userId, account.id, 'invalid_token');
+		const error = new Error(`${label} account credentials cannot be opened. Reconnect this cloud account before transferring files.`);
+		error.status = 409;
+		error.code = 'authentication_failed';
+		throw error;
+	}
 }
 
 export function updateAccountCredentials(userId, id, credentials) {

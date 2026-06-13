@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { IconCloudDataConnection, IconCheck, IconMoon, IconSun, IconLanguage } from '@tabler/icons-vue';
 import { setLocale } from '../../i18n';
+import logoUrl from '../../assets/logo.webp';
 
 defineProps({
 	title: { type: String, default: '' },
@@ -20,7 +21,7 @@ function toggleTheme() {
 	const next = isDark.value ? 'light' : 'dark';
 	isDark.value = !isDark.value;
 	document.documentElement.classList.toggle('dark', next === 'dark');
-	window.localStorage.setItem('omnicloud-theme', next);
+	window.localStorage.setItem('unicloud-theme', next);
 }
 
 function toggleLanguage() {
@@ -46,10 +47,8 @@ function toggleLanguage() {
 			<div class="auth-hero__glow auth-hero__glow--two" />
 
 			<div class="auth-hero__top">
-				<span class="auth-hero__logo">
-					<IconCloudDataConnection :size="26" :stroke="2" />
-				</span>
-				<span class="auth-hero__brand">OmniCloud</span>
+				<img :src="logoUrl" alt="Unicloud Logo" class="auth-hero__logo object-contain" />
+				<span class="auth-hero__brand">Unicloud</span>
 			</div>
 
 			<div class="auth-hero__body">
@@ -67,19 +66,15 @@ function toggleLanguage() {
 			</div>
 
 			<p class="auth-hero__foot">
-				© {{ new Date().getFullYear() }} OmniCloud. {{ t('auth.footerMadeBy') }}
-				<a href="https://github.com/dimartarmizi" target="_blank" rel="noreferrer">Dimar Tarmizi</a>.
-				{{ t('auth.footerOpenSourcePrefix') }} <a href="https://github.com/dimartarmizi/OmniCloud" target="_blank" rel="noreferrer">{{ t('auth.footerOpenSource') }}</a>.
+				© {{ new Date().getFullYear() }} Unicloud.
 			</p>
 		</aside>
 
 		<main class="auth-panel">
 			<div class="auth-panel__inner">
 				<div class="auth-panel__brand">
-					<span class="auth-panel__logo">
-						<IconCloudDataConnection :size="22" :stroke="2" />
-					</span>
-					<span>OmniCloud</span>
+					<img :src="logoUrl" alt="Unicloud Logo" class="auth-panel__logo object-contain" />
+					<span>Unicloud</span>
 				</div>
 
 				<header class="auth-panel__head">

@@ -1,13 +1,19 @@
 import Database from 'better-sqlite3';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { env } from './env.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const dbPath = path.resolve(__dirname, '../../omnicloud.db');
+const dbPath = env.databasePath;
+
+if (env.databasePathReason === 'legacy') {
+	console.info(`Using SQLite database at ${path.basename(dbPath)} (legacy omnicloud.db fallback)`);
+} else if (env.databasePathReason === 'env') {
+	console.info(`Using SQLite database from UNICLOUD_DB_PATH`);
+} else if (env.databasePathReason === 'new') {
+	console.info(`Using SQLite database at ${path.basename(dbPath)} (new install)`);
+}
 
 export const LOCAL_USER_ID = 'local-default-user';
-export const LOCAL_USER_EMAIL = 'local@omnicloud.local';
+export const LOCAL_USER_EMAIL = 'local@unicloud.local';
 
 export const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
@@ -76,6 +82,92 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS cloud_transfer_jobs (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    mode TEXT NOT NULL CHECK (mode IN ('copy', 'move', 'backup')),
+    status TEXT NOT NULL CHECK (status IN ('pending', 'queued', 'transferring', 'completed', 'failed', 'cancelled', 'partially_completed', 'skipped')),
+    conflict_strategy TEXT NOT NULL CHECK (conflict_strategy IN ('keep_both', 'skip', 'replace', 'rename')),
+    source_account_id TEXT NOT NULL,
+    source_provider TEXT NOT NULL,
+    source_file_id TEXT NOT NULL,
+    source_remote_file_id TEXT NOT NULL,
+    source_virtual_path TEXT NOT NULL,
+    source_file_name TEXT NOT NULL,
+    source_is_folder INTEGER NOT NULL DEFAULT 0,
+    source_size INTEGER NOT NULL DEFAULT 0,
+    source_mime_type TEXT,
+    destination_account_id TEXT NOT NULL,
+    destination_provider TEXT NOT NULL,
+    destination_folder_id TEXT,
+    destination_remote_parent_id TEXT,
+    destination_virtual_path TEXT NOT NULL,
+    destination_name TEXT,
+    total_items INTEGER NOT NULL DEFAULT 0,
+    completed_items INTEGER NOT NULL DEFAULT 0,
+    failed_items INTEGER NOT NULL DEFAULT 0,
+    skipped_items INTEGER NOT NULL DEFAULT 0,
+    total_bytes INTEGER NOT NULL DEFAULT 0,
+    transferred_bytes INTEGER NOT NULL DEFAULT 0,
+    progress_percentage INTEGER NOT NULL DEFAULT 0,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    max_retries INTEGER NOT NULL DEFAULT 3,
+    cancellation_requested INTEGER NOT NULL DEFAULT 0,
+    error_code TEXT,
+    error_message TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    queued_at TEXT,
+    started_at TEXT,
+    completed_at TEXT,
+    cancelled_at TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(source_account_id) REFERENCES cloud_accounts(id) ON DELETE CASCADE,
+    FOREIGN KEY(destination_account_id) REFERENCES cloud_accounts(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS cloud_transfer_items (
+    id TEXT PRIMARY KEY,
+    job_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'queued', 'transferring', 'completed', 'failed', 'cancelled', 'partially_completed', 'skipped')),
+    item_type TEXT NOT NULL CHECK (item_type IN ('file', 'folder')),
+    source_file_id TEXT NOT NULL,
+    source_remote_file_id TEXT NOT NULL,
+    source_virtual_path TEXT NOT NULL,
+    source_file_name TEXT NOT NULL,
+    source_mime_type TEXT,
+    source_size INTEGER NOT NULL DEFAULT 0,
+    destination_virtual_path TEXT NOT NULL,
+    destination_name TEXT NOT NULL,
+    destination_remote_file_id TEXT,
+    destination_remote_parent_id TEXT,
+    total_bytes INTEGER NOT NULL DEFAULT 0,
+    transferred_bytes INTEGER NOT NULL DEFAULT 0,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    error_code TEXT,
+    error_message TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    started_at TEXT,
+    completed_at TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(job_id) REFERENCES cloud_transfer_jobs(id) ON DELETE CASCADE,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS cloud_transfer_logs (
+    id TEXT PRIMARY KEY,
+    job_id TEXT NOT NULL,
+    item_id TEXT,
+    level TEXT NOT NULL CHECK (level IN ('debug', 'info', 'warn', 'error')),
+    event TEXT NOT NULL,
+    message TEXT NOT NULL,
+    context_json TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(job_id) REFERENCES cloud_transfer_jobs(id) ON DELETE CASCADE,
+    FOREIGN KEY(item_id) REFERENCES cloud_transfer_items(id) ON DELETE SET NULL
+  );
 `);
 
 db.prepare(`
@@ -97,4 +189,12 @@ db.exec(`
     ON file_metadata(user_id, cloud_account_id);
   CREATE UNIQUE INDEX IF NOT EXISTS idx_user_settings_user_key
     ON user_settings(user_id, key);
+  CREATE INDEX IF NOT EXISTS idx_cloud_transfer_jobs_user_status
+    ON cloud_transfer_jobs(user_id, status, created_at);
+  CREATE INDEX IF NOT EXISTS idx_cloud_transfer_jobs_queue
+    ON cloud_transfer_jobs(status, queued_at, created_at);
+  CREATE INDEX IF NOT EXISTS idx_cloud_transfer_items_job
+    ON cloud_transfer_items(job_id, status, created_at);
+  CREATE INDEX IF NOT EXISTS idx_cloud_transfer_logs_job
+    ON cloud_transfer_logs(job_id, created_at);
 `);

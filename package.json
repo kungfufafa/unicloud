@@ -1,15 +1,16 @@
 {
-  "name": "omnicloud",
+  "name": "unicloud",
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest run",
+    "test:backend": "vitest run backend/src",
     "dev": "npm-run-all --parallel dev:api dev:web",
-    "build": "npm run build:web",
-    "build:web": "npm --prefix frontend run build",
-    "dev:web": "npm --prefix frontend run dev -- --host",
-    "dev:api": "npm --prefix backend run dev",
-    "start": "npm --prefix backend start"
+    "build": "yarn build:web",
+    "build:web": "yarn workspace frontend build",
+    "dev:web": "yarn workspace frontend dev --host",
+    "dev:api": "yarn workspace backend dev",
+    "start": "yarn workspace backend start"
   },
   "keywords": [],
   "author": "",
@@ -21,6 +22,8 @@
     "frontend"
   ],
   "devDependencies": {
-    "npm-run-all": "^4.1.5"
+    "npm-run-all": "^4.1.5",
+    "supertest": "^7.2.2",
+    "vitest": "^4.1.8"
   }
 }

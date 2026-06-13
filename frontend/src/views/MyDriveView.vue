@@ -40,6 +40,7 @@ import {
 	IconListDetailsFilled,
 	IconPhotoFilled,
 	IconVideoFilled,
+	IconTransfer,
 } from '@tabler/icons-vue';
 import dropboxLogo from '../assets/dropbox.svg';
 import googleDriveLogo from '../assets/google-drive.svg';
@@ -50,6 +51,7 @@ import yandexLogo from '../assets/yandex-disk.svg';
 import s3Logo from '../assets/s3-storage.svg';
 import DriveShell from '../components/DriveShell.vue';
 import FloatingProgressToast from '../components/FloatingProgressToast.vue';
+import TransferModal from '../components/TransferModal.vue';
 import TruncateMarquee from '../components/TruncateMarquee.vue';
 import { useIncrementalRender } from '../composables/useIncrementalRender';
 import { useFileTreeStore } from '../stores/fileTree';
@@ -76,6 +78,8 @@ const isDetailsOpen = ref(false);
 const previewFile = ref(null);
 const isPreviewOpen = ref(false);
 const isPreviewLoading = ref(false);
+const transferSourceFile = ref(null);
+const isTransferOpen = ref(false);
 const isGridView = ref(false);
 const activeFilterMenu = ref(null);
 const selectedTypeFilter = ref('all');
@@ -100,6 +104,8 @@ const canPreviewSelection = computed(() => selectedCount.value === 1 && canPrevi
 const canRenameSelection = computed(() => selectedCount.value === 1);
 
 const canDownloadSelection = computed(() => selectedFiles.value.some((file) => !file.is_folder));
+
+const canTransferSelection = computed(() => selectedCount.value === 1);
 
 const canToggleStarSelection = computed(() => {
 	if (selectedCount.value !== 1) return false;
@@ -866,6 +872,23 @@ function downloadSelection() {
 	});
 }
 
+function openTransferModal(file = primarySelectedFile.value || contextMenu.value.file) {
+	if (!file) return;
+	closeContextMenu();
+	transferSourceFile.value = file;
+	isTransferOpen.value = true;
+}
+
+function closeTransferModal() {
+	isTransferOpen.value = false;
+}
+
+function handleTransferCreated() {
+	actionError.value = '';
+	clearSelection();
+	checkSyncStatus();
+}
+
 async function toggleSelectedFileStar() {
 	const file = primarySelectedFile.value || contextMenu.value.file;
 	if (!file || !file.capabilities?.starred) return;
@@ -926,6 +949,7 @@ onBeforeUnmount(() => {
 
 <template>
 	<DriveShell current-section="drive" @new-folder="createNewFolder" @upload-files="openFilePicker" @upload-folder="openFolderPicker">
+		<TransferModal :open="isTransferOpen" :source-file="transferSourceFile" @close="closeTransferModal" @created="handleTransferCreated" />
 		<div class="relative min-h-[calc(100vh-84px)] rounded-[24px] bg-white px-4 py-[18px] pb-5 text-[#202124] dark:bg-slate-800 dark:text-slate-100 sm:px-6" @click="clearSelection" @dragenter.prevent="handleDragEnter" @dragover.prevent="handleDragEnter" @dragleave.prevent="handleDragLeave" @drop.prevent="handleDrop">
 			<input ref="fileInputRef" class="hidden" type="file" multiple @change="onFileInputChange" />
 			<input ref="folderInputRef" class="hidden" type="file" multiple webkitdirectory directory @change="onFolderInputChange" />
@@ -954,9 +978,7 @@ onBeforeUnmount(() => {
 					<button type="button" class="grid size-9 place-items-center rounded-full transition" :class="isGridView ? 'bg-[#e8f0fe] text-[#1a73e8] dark:bg-sky-500/15 dark:text-sky-300' : 'text-[#5f6368] hover:bg-black/5 dark:text-slate-400 dark:hover:bg-white/8'" @click="toggleViewMode('grid')">
 						<component :is="isGridView ? IconLayoutGridFilled : IconLayoutGrid" :size="18" :stroke="isGridView ? 0 : 2" />
 					</button>
-					<button type="button" class="grid size-9 place-items-center rounded-full text-[#5f6368] hover:bg-black/5 dark:text-slate-400 dark:hover:bg-white/8">
-						<IconInfoCircle :size="18" :stroke="2" />
-					</button>
+
 				</div>
 			</div>
 
@@ -977,6 +999,9 @@ onBeforeUnmount(() => {
 					</button>
 					<button type="button" class="inline-flex size-9 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-45 enabled:hover:bg-[#d2e3fc] dark:enabled:hover:bg-sky-500/20" :title="t('common.download')" :disabled="!canDownloadSelection" @click="downloadSelection">
 						<IconDownload :size="18" :stroke="2" />
+					</button>
+					<button type="button" class="inline-flex size-9 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-45 enabled:hover:bg-[#d2e3fc] dark:enabled:hover:bg-sky-500/20" :title="t('transfer.action')" :disabled="!canTransferSelection" @click="openTransferModal(primarySelectedFile)">
+						<IconTransfer :size="18" :stroke="2" />
 					</button>
 					<button type="button" class="inline-flex size-9 items-center justify-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-45 enabled:hover:bg-[#d2e3fc] dark:enabled:hover:bg-sky-500/20" :title="t('common.edit')" :disabled="!canRenameSelection" @click="renameSelectedFile">
 						<IconEdit :size="18" :stroke="2" />
@@ -1112,7 +1137,7 @@ onBeforeUnmount(() => {
 							</div>
 							<IconStarFilled v-if="item.is_starred && item.capabilities?.starred" :size="16" :stroke="0" class="shrink-0 text-amber-400" />
 						</div>
-						<div class="min-w-0">
+						<div class="min-w-0 w-full">
 							<TruncateMarquee as="p" class="text-sm font-semibold text-[#202124] dark:text-slate-100" :text="item.display_name || item.file_name" />
 							<div class="mt-1 flex min-w-0 items-center gap-2 text-xs text-[#5f6368] dark:text-slate-400">
 								<div v-if="providerIcon(item.provider)" class="flex size-6 shrink-0 items-center justify-center rounded-full bg-white dark:bg-slate-900/70">
@@ -1148,6 +1173,10 @@ onBeforeUnmount(() => {
 				<button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-[#202124] hover:bg-[#f8fafd] disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-100 dark:hover:bg-slate-700/70" :disabled="!canDownloadSelection" @click="downloadSelection">
 					<IconDownload :size="17" :stroke="2" />
 					<span>{{ t('common.download') }}</span>
+				</button>
+				<button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-[#202124] hover:bg-[#f8fafd] disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-100 dark:hover:bg-slate-700/70" :disabled="!canTransferSelection" @click="openTransferModal(primarySelectedFile)">
+					<IconTransfer :size="17" :stroke="2" />
+					<span>{{ t('transfer.action') }}</span>
 				</button>
 				<button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-[#202124] hover:bg-[#f8fafd] disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-100 dark:hover:bg-slate-700/70" :disabled="!canRenameSelection" @click="renameSelectedFile">
 					<IconEdit :size="17" :stroke="2" />

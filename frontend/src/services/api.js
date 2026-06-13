@@ -58,8 +58,12 @@ export const settingsApi = {
 };
 
 export const api = {
-	listFiles(virtualPath = '/') {
-		const query = new URLSearchParams({ path: virtualPath }).toString();
+	listFiles(virtualPath = '/', options = {}) {
+		const query = new URLSearchParams({
+			path: virtualPath,
+			...(options.account_id ? { account_id: options.account_id } : {}),
+			...(options.folders ? { folders: '1' } : {}),
+		}).toString();
 		return request(`/files?${query}`);
 	},
 	listStarredFiles() {
@@ -104,6 +108,33 @@ export const api = {
 		return request('/files/bulk/delete', {
 			method: 'POST',
 			body: JSON.stringify({ ids: fileIds }),
+		});
+	},
+	createCloudTransfer(payload) {
+		return request('/cloud-transfers', {
+			method: 'POST',
+			body: JSON.stringify(payload),
+		});
+	},
+	listCloudTransfers(options = {}) {
+		const query = new URLSearchParams({
+			...(options.status ? { status: options.status } : {}),
+			...(options.limit ? { limit: String(options.limit) } : {}),
+			...(options.offset ? { offset: String(options.offset) } : {}),
+		}).toString();
+		return request(`/cloud-transfers${query ? `?${query}` : ''}`);
+	},
+	getCloudTransfer(transferId) {
+		return request(`/cloud-transfers/${transferId}`);
+	},
+	retryCloudTransfer(transferId) {
+		return request(`/cloud-transfers/${transferId}/retry`, {
+			method: 'POST',
+		});
+	},
+	cancelCloudTransfer(transferId) {
+		return request(`/cloud-transfers/${transferId}/cancel`, {
+			method: 'POST',
 		});
 	},
 	getGoogleIntegrationStatus() {

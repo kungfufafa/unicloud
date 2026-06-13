@@ -3,6 +3,24 @@ import { BaseCloudAdapter } from './BaseCloudAdapter.js';
 import { decryptJson } from '../utils/crypto.js';
 
 const FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
+const GOOGLE_WORKSPACE_EXPORTS = new Map([
+	['application/vnd.google-apps.document', {
+		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		extension: '.docx',
+	}],
+	['application/vnd.google-apps.spreadsheet', {
+		mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+		extension: '.xlsx',
+	}],
+	['application/vnd.google-apps.presentation', {
+		mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+		extension: '.pptx',
+	}],
+	['application/vnd.google-apps.drawing', {
+		mimeType: 'image/png',
+		extension: '.png',
+	}],
+]);
 
 function normalizePath(input = '/') {
 	if (!input || input === '/') return '/';
@@ -12,6 +30,13 @@ function normalizePath(input = '/') {
 
 function escapeDriveQueryValue(value) {
 	return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function appendExtensionIfMissing(fileName, extension) {
+	if (!extension || String(fileName).toLowerCase().endsWith(extension)) {
+		return fileName;
+	}
+	return `${fileName}${extension}`;
 }
 
 export class GoogleDriveAdapter extends BaseCloudAdapter {
@@ -302,6 +327,25 @@ export class GoogleDriveAdapter extends BaseCloudAdapter {
 
 	async getDownloadStream(fileRecord) {
 		const drive = await this.getDriveClient();
+		const exportPlan = GOOGLE_WORKSPACE_EXPORTS.get(fileRecord.mime_type);
+
+		if (exportPlan) {
+			const response = await drive.files.export(
+				{
+					fileId: fileRecord.remote_file_id,
+					mimeType: exportPlan.mimeType,
+				},
+				{
+					responseType: 'stream',
+				},
+			);
+
+			response.data.transferFileName = appendExtensionIfMissing(fileRecord.file_name, exportPlan.extension);
+			response.data.transferMimeType = exportPlan.mimeType;
+			response.data.transferSize = Number(response.headers?.['content-length'] || 0);
+			return response.data;
+		}
+
 		const response = await drive.files.get(
 			{
 				fileId: fileRecord.remote_file_id,

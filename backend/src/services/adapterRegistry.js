@@ -6,7 +6,7 @@ import { S3Adapter } from '../adapters/S3Adapter.js';
 import { PCloudAdapter } from '../adapters/PCloudAdapter.js';
 import { YandexAdapter } from '../adapters/YandexAdapter.js';
 
-const adapters = {
+const defaultAdapters = {
 	google_drive: GoogleDriveAdapter,
 	onedrive: OneDriveAdapter,
 	dropbox: DropboxAdapter,
@@ -16,6 +16,8 @@ const adapters = {
 	yandex: YandexAdapter,
 };
 
+const adapters = { ...defaultAdapters };
+
 export function createAdapter(account) {
 	const Adapter = adapters[account.provider];
 
@@ -24,4 +26,21 @@ export function createAdapter(account) {
 	}
 
 	return new Adapter(account);
+}
+
+export function registerAdapterForTest(provider, Adapter) {
+	if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+		throw new Error('registerAdapterForTest is only available in tests');
+	}
+	adapters[provider] = Adapter;
+}
+
+export function resetAdapterRegistryForTest() {
+	if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+		throw new Error('resetAdapterRegistryForTest is only available in tests');
+	}
+	for (const key of Object.keys(adapters)) {
+		delete adapters[key];
+	}
+	Object.assign(adapters, defaultAdapters);
 }

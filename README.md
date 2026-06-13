@@ -1,14 +1,12 @@
 <p align="center">
-  <img src="frontend/src/assets/logo.webp" alt="Omnicloud Logo" width="192">
+  <img src="frontend/src/assets/logo.webp" alt="Unicloud Logo" width="192">
 </p>
 
-# OmniCloud
+# Unicloud
 
 [![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript) [![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/) [![Vue.js](https://img.shields.io/badge/Vue.js-4FC08D?style=for-the-badge&logo=vuedotjs&logoColor=white)](https://vuejs.org/) [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/) [![Node.js](https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/) [![Express.js](https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/) [![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/) [![WebSocket](https://img.shields.io/badge/WebSocket-010101?style=for-the-badge&logo=socketdotio&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API)
 
-OmniCloud is a full-stack cloud drive aggregation platform that presents multiple storage providers through a single, consistent workspace. The application combines a Vue-based client with an Express API and provider adapter layer, enabling users to browse, upload, download, and manage files across connected cloud accounts from one interface.
-
-![OmniCloud Overview](frontend/src/assets/overview.webp)
+Unicloud is a full-stack cloud drive aggregation platform that presents multiple storage providers through a single, consistent workspace. The application combines a Vue-based client with an Express API and provider adapter layer, enabling users to browse, upload, download, and manage files across connected cloud accounts from one interface.
 
 ## ✨ Key features
 
@@ -39,6 +37,13 @@ OmniCloud is a full-stack cloud drive aggregation platform that presents multipl
 - Real-time upload progress over WebSocket
 - Automatic upload account allocation based on storage selection strategy
 
+### 🔁 Cross-cloud transfer manager
+- Manual copy, move, and backup jobs between connected cloud accounts
+- Recursive folder copy through a persistent SQLite-backed transfer queue
+- Transfer history with item counts, bytes, progress, retry, and cancel actions
+- Conflict strategies: `keep_both`, `skip`, `replace`, and `rename`
+- Move mode deletes the source only after destination upload verification succeeds
+
 ### 🔄 Sync and metadata mirror
 - File metadata is stored in SQLite for fast navigation
 - Account synchronization runs on a schedule using `node-cron`
@@ -60,12 +65,6 @@ OmniCloud is a full-stack cloud drive aggregation platform that presents multipl
   - `manual`
 - Account priority order can be configured for the manual strategy
 
-## Preview
-
-![OmniCloud My Drive Page](frontend/src/assets/screenshot-1.webp)
-![OmniCloud Storage Overview](frontend/src/assets/screenshot-2.webp)
-![OmniCloud Storage Allocation](frontend/src/assets/screenshot-3.webp)
-
 ## ☁️ Supported providers
 
 | Provider | Status | Integration model |
@@ -83,7 +82,7 @@ OmniCloud is a full-stack cloud drive aggregation platform that presents multipl
 ## 🏗️ Project structure
 
 ```text
-OmniCloud/
+Unicloud/
 ├─ frontend/         # Vue 3 app (Vite, Pinia, Vue Router, i18n)
 ├─ backend/          # Express API, adapters, sync engine, SQLite
 ├─ docs/             # Provider setup documentation
@@ -92,7 +91,7 @@ OmniCloud/
 └─ README.md
 ```
 
-## 🔄 How OmniCloud works
+## 🔄 How Unicloud works
 ```mermaid
 flowchart TD
     U[User] --> F[Frontend<br/>Vue 3 + Vite]
@@ -131,7 +130,7 @@ flowchart TD
     Y --> CP
     S --> CP
 
-    B --> N[Normalized OmniCloud Data Model]
+    B --> N[Normalized Unicloud Data Model]
     CP --> N
 
     N --> DB[SQLite Metadata Mirror]
@@ -156,7 +155,7 @@ At a high level:
 
 1. The frontend calls the REST API for auth, accounts, files, uploads, settings, and allocation
 2. The backend selects the appropriate provider adapter (`google_drive`, `onedrive`, `dropbox`, `mega`, `pcloud`, `yandex`, `s3`)
-3. Provider responses are normalized into the OmniCloud data model
+3. Provider responses are normalized into the Unicloud data model
 4. File metadata is mirrored into SQLite for fast access
 5. Upload progress is pushed to the client over WebSocket
 6. The sync service keeps local metadata aligned with provider state
@@ -190,7 +189,7 @@ Using a current compatible Node.js LTS release is recommended.
 From the project root:
 
 ```bash
-npm install
+yarn install
 ```
 
 ### 2. Create the backend environment file
@@ -217,9 +216,9 @@ CORS_ORIGIN=http://localhost:5173
 FRONTEND_URL=http://localhost:5173
 
 SYNC_INTERVAL_MINUTES=5
-OMNICLOUD_SECRET_HALF=replace-this-with-random-half-key
+UNICLOUD_SECRET_HALF=replace-this-with-random-half-key
 
-AUTH_COOKIE_NAME=omnicloud_session
+AUTH_COOKIE_NAME=unicloud_session
 AUTH_SESSION_TTL_HOURS=336
 AUTH_SECRET=replace-this-with-a-strong-random-secret
 
@@ -257,7 +256,7 @@ Follow the detailed guide in:
 Run the frontend and backend together from the root:
 
 ```bash
-npm run dev
+yarn dev
 ```
 
 Default local endpoints:
@@ -271,27 +270,27 @@ Default local endpoints:
 
 | Script | Description |
 | --- | --- |
-| `npm run dev` | Run frontend and backend in parallel |
-| `npm run build` | Build the production frontend |
-| `npm run build:web` | Build only the frontend |
-| `npm run dev:web` | Run the Vite dev server |
-| `npm run dev:api` | Run the backend with `node --watch` |
-| `npm start` | Start the backend without watch mode |
+| `yarn dev` | Run frontend and backend in parallel |
+| `yarn build` | Build the production frontend |
+| `yarn build:web` | Build only the frontend |
+| `yarn dev:web` | Run the Vite dev server |
+| `yarn dev:api` | Run the backend with `node --watch` |
+| `yarn start` | Start the backend without watch mode |
 
 ### Frontend scripts
 
 | Script | Description |
 | --- | --- |
-| `npm --prefix frontend run dev` | Start the Vite dev server |
-| `npm --prefix frontend run build` | Build the frontend |
-| `npm --prefix frontend run preview` | Preview the built frontend |
+| `yarn workspace frontend dev` | Start the Vite dev server |
+| `yarn workspace frontend build` | Build the frontend |
+| `yarn workspace frontend preview` | Preview the built frontend |
 
 ### Backend scripts
 
 | Script | Description |
 | --- | --- |
-| `npm --prefix backend run dev` | Run the API with file watch |
-| `npm --prefix backend start` | Run the API normally |
+| `yarn workspace backend dev` | Run the API with file watch |
+| `yarn workspace backend start` | Run the API normally |
 
 ## 🔌 API overview
 
@@ -327,7 +326,15 @@ These are the main API surfaces currently present in the project.
 ### Files
 - `GET /api/files`
 - `GET /api/files?path=/`
+- `GET /api/files?path=/&account_id=<id>&folders=1`
 - `GET /api/files?recent=1`
+
+### Cloud transfers
+- `POST /api/cloud-transfers`
+- `GET /api/cloud-transfers`
+- `GET /api/cloud-transfers/:id`
+- `POST /api/cloud-transfers/:id/retry`
+- `POST /api/cloud-transfers/:id/cancel`
 - `GET /api/files?starred=1`
 - `GET /api/files?shared=1`
 - `GET /api/files/:id/shared-children`
@@ -360,7 +367,8 @@ Example use cases:
 
 Important data stored locally includes:
 
-- Mirrored file metadata in SQLite (`backend/omnicloud.db`)
+- Mirrored file metadata in SQLite (`backend/unicloud.db`)
+- Cross-cloud transfer jobs, items, and logs
 - Linked account metadata
 - Encrypted provider credentials / token material
 - User settings
@@ -372,7 +380,7 @@ Important data stored locally includes:
 - Do not commit `backend/.env`
 - Do not commit local production or personal testing database files
 - OAuth client secrets, refresh tokens, session secrets, access keys, and provider passwords must be treated as sensitive
-- `OMNICLOUD_SECRET_HALF` is used as part of local encryption key material
+- `UNICLOUD_SECRET_HALF` is used as part of local encryption key material
 - For `APP_MODE=hosted`, use a strong `AUTH_SECRET` and the correct frontend origin
 
 ## 📄 License
